@@ -1,8 +1,8 @@
 # Pipeline run guide · fast-v2.2
 
-Set up Python and install dependencies as described in the main
-[README](README.md#run-the-project). Then return here to follow the pipeline
-steps. Put the input photos in `step-0-raw-data/` before starting.
+Complete the [setup and configuration guide](README_SETUP.md) first, then
+activate the configured main project environment and run these commands from
+the repository root. Put input photos in `step-0-raw-data/` before starting.
 
 ```bash
 python scripts_pipeline/step_1_b_preprocess_water_inputs.py
@@ -26,9 +26,12 @@ python scripts_pipeline/step_7_a_predict.py --backend torch-v19 --threads 4
 # prediction histories -> step-7-predict-captures-holder/predictions/
 ```
 
-The default prediction backend is fast-v2.2: native HEIF decoding and orientation, 448×448 tensor preparation, distilled SegFormer-B0 ONNX segmentation on MIGraphX with FP16 enabled, nearest-exact mask projection to 224×224, lower-water coordinate selection, source-coordinate crop mapping, Lanczos4 resizing and mask application on a black 224×224 canvas, then a quality-95 full-chroma JPEG roundtrip. The fast-v2.2 EfficientNet-B0 regressor runs on ONNX Runtime CPU with ImageNet normalization. It writes the final model-input preview under `step-7-inference-preview/fast-v2.2-migraphx/`. The service starts and stops with each prediction batch. Its default runtime interpreter is `/tmp/wave_migraphx_312_env/bin/python`; override it with `PREDICT_MIGRAPHX_PYTHON` if needed. The matched regressor is `models/fast-v2.2/wave-regression-efficientnet-b0-fast-v2.2.onnx` and can be overridden with `PREDICT_REGRESSOR_ONNX_PATH`. The previous PyTorch v19 route remains available as `--backend torch-v19`.
-
-The fast-v2.2 prediction route requires a Python 3.12 runtime with `onnxruntime` and `onnxruntime-ep-migraphx`, plus access to the ROCm libraries. Its regressor and model manifest are in `models/fast-v2.2/`; it reuses the distilled SegFormer-B0 ONNX file in `models/fast-v2.1/` with FP16 enabled by MIGraphX. If the runtime is missing, prediction stops with an error instead of silently falling back.
+The default fast-v2.2 backend segments the sea through MIGraphX FP16, selects
+a lower-water crop, and scores it with the matched EfficientNet-B0 ONNX
+regressor on CPU. Final model-input previews are written under
+`step-7-inference-preview/fast-v2.2-migraphx/`. The service starts and stops
+with each prediction batch. For runtime installation or model selection, see
+the [setup guide](README_SETUP.md).
 
 Training and batch preprocessing default to the `fast-v2.2` profile. Step 1 calls the same MIGraphX FP16 SegFormer service as prediction and saves the final 224×224 RGB JPEG used by the regressor. This image goes directly to labeling, splitting, and training; split snapshots are marked `fast-v2.2`. Run the commands at the top of this guide in order to prepare, label, split, train, and evaluate data using that profile. `train.py` trains a PyTorch checkpoint; prediction uses the shipped fast-v2.2 ONNX export until you explicitly export and select a later checkpoint.
 
@@ -37,12 +40,6 @@ Step 7 reuses valid cached inference previews when switching checkpoints.
 The repository’s retraining flow is:
 
 `new raw photos → Step 1 final model inputs → manual labels → dataset split → training → optional evaluation/inference`
-
-Run all commands from:
-
-```bash
-cd /path/to/wave-regression-model
-```
 
 ## Step 0: Add the new photos
 
@@ -92,7 +89,8 @@ Run the default fast-v2.2 FP16 coordinate-crop preprocessing flow used by traini
 python scripts_pipeline/step_1_b_preprocess_water_inputs.py
 ```
 
-The fast-v2.2 profile requires the configured Python 3.12 MIGraphX runtime and ROCm libraries. It uses FP16 SegFormer inference and writes the final regressor JPEG. The same runtime setting used for prediction, `PREDICT_MIGRAPHX_PYTHON`, is used here. To use an older preprocessing path explicitly, select its profile:
+The fast-v2.2 profile writes the final regressor JPEG. To use an older
+preprocessing path explicitly, select its profile:
 
 ```bash
 python scripts_pipeline/step_1_b_preprocess_water_inputs.py --profile baseline-v16 --device cpu
@@ -258,7 +256,10 @@ Run:
 python scripts_pipeline/step_6_a_evaluate_test.py
 ```
 
-The evaluation uses `test.csv` from the latest dataset split snapshot by default and automatically selects the newest training manifest's best checkpoint. To evaluate a specific checkpoint, set `EVALUATION_CHECKPOINT_PATH` to its path. Use `--test-manifest` to select another test CSV.
+The evaluation uses `test.csv` from the latest dataset split snapshot by default
+and automatically selects the newest training manifest's best checkpoint. For
+a pinned checkpoint, see [model selection](README_SETUP.md#model-selection).
+Use `--test-manifest` to select another test CSV.
 
 Results are written to a checkpoint- and SHA-256-specific directory under:
 
@@ -270,17 +271,9 @@ Each result directory is keyed by the checkpoint filename and SHA-256, then by t
 
 ## Step 7: Use the fast-v2.2 ONNX prediction model
 
-The default `fast-v2.2` backend runs its versioned ONNX regressor, so changing `PREDICT_CHECKPOINT_PATH` alone does not activate a newly trained PyTorch checkpoint. To test a later checkpoint, export it to ONNX and point `PREDICT_REGRESSOR_ONNX_PATH` at the exported file. The fast-v2.2 experiment exporter accepts the same checkpoint and output arguments:
-
-```bash
-python experiments/from-one-to-zero/fp16-retrained-regressor/export_regressor.py \
-  step-5-checkpoints/<run-directory>/<best-checkpoint>.ckpt \
-  step-5-checkpoints/<run-directory>/regressor-fast-v2.2.onnx
-```
-
-Set `PREDICT_REGRESSOR_ONNX_PATH` in `.env` (or the environment) to that ONNX path. Keep `PREDICT_CHECKPOINT_PATH` for the optional `--backend torch-v19` rollback route. Clear the override to return to the bundled fast-v2.2 regressor.
-
-Then put new inference photos in:
+The default backend uses the configured fast-v2.2 ONNX regressor. To deploy a
+new checkpoint, follow [model selection](README_SETUP.md#model-selection).
+Put new inference photos in:
 
 ```text
 step-7-predict-captures-holder/
@@ -367,4 +360,4 @@ runs without training.
 - `step_1_a_prepare_water_masks.py` is an inspection step; `step_1_b_preprocess_water_inputs.py` is the actual Step 1 training-data preparation.
 - Do not train directly from raw photos. Training uses the final Step 1 model inputs.
 - Existing sample split membership is preserved across updates. Label corrections and discarded samples are reflected in new snapshots; historical snapshots remain unchanged for reproducibility.
-- `step_6_a_evaluate_test.py` uses `test.csv` from the latest split snapshot by default and automatically selects the newest training manifest's best checkpoint. Set `EVALUATION_CHECKPOINT_PATH` to pin a historical checkpoint, or pass `--test-manifest` to select a test CSV. Results are stored under checkpoint- and split-manifest-specific directories in `step-6-test-evaluation/`; complete matching evaluations are reused on later runs.
+- `step_6_a_evaluate_test.py` uses `test.csv` from the latest split snapshot by default and automatically selects the newest training manifest's best checkpoint. Pass `--test-manifest` to select a test CSV. Results are stored under checkpoint- and split-manifest-specific directories in `step-6-test-evaluation/`; complete matching evaluations are reused on later runs.

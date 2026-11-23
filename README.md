@@ -154,21 +154,10 @@ Next, we unfroze the final layer of the EfficientNet-B0 backbone to test whether
 - The first model version is available on [Hugging Face](https://huggingface.co/kubilaycaglayan/wave-regression).
 - More varied, carefully labeled data is needed to evaluate how well predictions generalize across days, weather, locations, and camera angles.
 
-## Run the project
+## Documentation
 
-### Set up the environment
-
-Run commands from the repository root. Use Python 3.14 on this machine and
-create an isolated environment:
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-```
-
-After setup, follow the [pipeline run guide](README_RUN.md) for preprocessing,
-labeling, training, evaluation, and prediction steps.
+- [Setup and configuration](README_SETUP.md): persistent environments, dependencies, runtime checks, and model selection.
+- [Pipeline run guide](README_RUN.md): preprocessing, labeling, training, evaluation, and prediction commands after setup.
 
 ## About this project
 
