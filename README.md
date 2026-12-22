@@ -7,7 +7,7 @@ This neural network takes a photo of the **sea** and estimates water waviness as
 <img src="readme_files/waviness-scale.svg" alt="Waviness score scale from 0, very calm water, to 1, very wavy water that may be dangerous to swim, with guidance for fun waves and taking precautions" width="85%" />
 
 - **Live app:** [Swimmable](https://swimmable.blaqc.space/) — see how wavy the sea is today.
-- **Live app repo:** [GitHub](https://github.com/kubilaycaglayan/swimmable)
+- **Live app repo:** [GitHub](https://github.com/kubilaycaglayan/swimmable).
 - **Model repository:** [Hugging Face](https://huggingface.co/kubilaycaglayan/wave-regression).
 
 **Best checkpoint:** v21 (fast-v2.2), validation MAE **0.0971**; held-out test MAE **0.1250** on 46 photos ([checkpoint evaluation](experiments/from-one-to-zero/fast-v2.2-current-checkpoint/screen-20261102T103640Z.json)).
