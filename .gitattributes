@@ -1,0 +1,3 @@
+# Keep GitHub language stats on Python. Tracked HTML is galleries, reports,
+# and diagram pages, not application source.
+*.html linguist-generated
